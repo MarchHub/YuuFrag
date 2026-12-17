@@ -4,7 +4,7 @@ import {
     sourceHrefToPageId,
 } from "../utilities/route-paths";
 import { extractHeadingExcerpt } from "./utilities/excerpt";
-import { getGitTimestamp } from "./utilities/gitinfo";
+import { getPageDates } from "./utilities/gitinfo";
 
 export interface Post {
     title: string;
@@ -22,12 +22,13 @@ export default createContentLoader("posts/**/*.md", {
     },
     includeSrc: true,
     transform(raw): Post[] {
+        const dates = getPageDates();
         return raw
             .filter(({ frontmatter }) => frontmatter.publish !== false)
             .map(({ url, frontmatter, excerpt, src }) => {
                 const sourcePageId = sourceHrefToPageId(url);
                 const publicUrl = pageIdToPublicHref(sourcePageId);
-                const date = getGitTimestamp(sourcePageId, "updated");
+                const date = dates.get(sourcePageId) ?? Date.now();
 
                 let title = frontmatter.title;
 

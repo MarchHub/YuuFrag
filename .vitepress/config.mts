@@ -2,110 +2,61 @@ import { defineConfig } from "vitepress";
 import { aboutSidebar, postSidebar } from "./scripts/SidebarGenerator";
 import { ScanCurrentDir } from "./scripts/NavGenerator";
 import contributorsConfig from "./env-config";
-import { prepareGithubContributors } from "./plugins/GithubContributors";
-import markdownItTaskCheckbox from "markdown-it-task-checkbox";
-import mark from "markdown-it-mark";
-import footnote from "markdown-it-footnote";
-import wikilink from "markdown-it-wikilinks";
-import { BiDirectionalLinks } from "@nolebase/markdown-it-bi-directional-links";
-
-import {
-    RssPlugin,
-    type PostInfo,
-    type RSSOptions,
-} from "vitepress-plugin-rss";
-import { RssAssetPlugin } from "./utilities/rss-assets";
+import { loadGithubContributors } from "./plugins/GithubContributors";
+import { markdown } from "./plugins/markdown";
+import { createRss } from "./plugins/rss";
 import {
     PageRoutePlugin,
     writeLegacyPageRedirects,
 } from "./utilities/page-route-plugin";
-import { createPageRouteRewriter } from "./utilities/route-paths";
+import { createPageRouteRewriter, pageIdToPublicHref } from "./utilities/route-paths";
+import { getPageDates } from "./theme/utilities/gitinfo";
 import { ShareLinkManifestPlugin } from "./utilities/share-link-manifest-plugin";
 import { baseUrl } from "./shared/site-config";
 
-const feedUrl = `${baseUrl}/feed.rss`;
-const contributorIndex = await prepareGithubContributors(contributorsConfig);
-
-function hasExplicitValidDate(post: PostInfo): boolean {
-    const frontmatter = post.fileContent.match(
-        /^---[^\S\r\n]*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/,
-    )?.[1];
-
-    return (
-        frontmatter !== undefined &&
-        /^date\s*:/m.test(frontmatter) &&
-        !Number.isNaN(Date.parse(String(post.frontmatter.date)))
-    );
-}
-
-const RSS: RSSOptions = {
-    title: `Machillka's Notes`,
-    description: "Machillka 的学习记录与共享笔记库",
-    baseUrl,
-    link: baseUrl,
-    url: feedUrl,
-    feed: feedUrl,
-    language: "zh-CN",
-    copyright: "Copyright (c) 2025-present, Machillka",
-    filter(post) {
-        // An explicit valid date is the publication marker for RSS.
-        // Undated knowledge pages stay out until the frontmatter schema is defined.
-        return post.url.startsWith("/posts/") && hasExplicitValidDate(post);
-    },
-};
+const rss = createRss();
+const contributorIndex = await loadGithubContributors(contributorsConfig);
 
 const base = "/";
+const dates = process.env.NODE_ENV === "production" ? getPageDates() : new Map<string, number>();
+const lastmod = new Map<string, number>();
 
 export default defineConfig({
     base: base,
     rewrites: createPageRouteRewriter(),
     sitemap: {
         hostname: baseUrl + "/",
+        transformItems(items) {
+            for (const item of items) {
+                const date = lastmod.get(item.url);
+                if (date) item.lastmod = new Date(date);
+            }
+            return items;
+        },
     },
     title: "YuuFrag",
     description: "Record learning journey",
     head: [["link", { rel: "icon", href: base + "favicon.ico" }]],
     cleanUrls: true,
-    markdown: {
-        math: true,
-        config: (md) => {
-            md.use(markdownItTaskCheckbox)
-                .use(mark)
-                .use(footnote)
-                .use(wikilink, {
-                    linkPattern: `/[[([\s\S]+?)\]]/`,
-                    pageResolver: (name: string) =>
-                        name
-                            .trim()
-                            .toLowerCase()
-                            .replace(/\s+/g, "-")
-                            .replace(/[^\w-]/g, ""),
-                    hrefTemplate: (path: any) => `/${path}/`,
-                    htmlAttributes: { class: "wikilink", target: "_blank" },
-                })
-                .use(BiDirectionalLinks());
-        },
-        theme: {
-            light: "material-theme-lighter",
-            dark: "material-theme-palenight",
-        },
-    },
-    lastUpdated: true,
+    markdown,
+    // Use VitePress's own lookup in dev or if the batch query failed.
+    lastUpdated: !dates.size,
     transformPageData(pageData) {
-        const contributors =
-            contributorIndex[pageData.filePath.replace(/\\/g, "/")];
-
-        if (contributors === undefined) return;
-
-        return {
-            frontmatter: {
-                ...pageData.frontmatter,
-                contributors,
-            },
-        };
+        rss.collect(pageData);
+        const file = pageData.filePath.replace(/\\/g, "/");
+        const { lastUpdated } = pageData.frontmatter;
+        if (dates.size && lastUpdated !== false) {
+            const date = lastUpdated instanceof Date ? +lastUpdated : dates.get(file);
+            pageData.lastUpdated = date ?? 0;
+            // Dynamic routes inherit the template date, but are not source files in the sitemap.
+            if (date && !pageData.params) lastmod.set(pageIdToPublicHref(file).slice(1), date);
+        }
+        const contributors = contributorIndex[file];
+        if (contributors !== undefined) pageData.frontmatter.contributors = contributors;
     },
     async buildEnd(siteConfig) {
         await writeLegacyPageRedirects(siteConfig);
+        await rss.write(siteConfig);
     },
     themeConfig: {
         search: {
@@ -142,7 +93,7 @@ export default defineConfig({
             "/posts/": postSidebar,
             "/about/": aboutSidebar,
         },
-        socialLinks: [{ icon: "github", link: "https://github.com/machillka" }],
+        socialLinks: [rss.socialLink, { icon: "github", link: "https://github.com/machillka" }],
 
         footer: {
             message: "Released under the MIT License.",
@@ -156,8 +107,6 @@ export default defineConfig({
             ShareLinkManifestPlugin({
                 manifestFile: ".vitepress/generated/share-links-manifest.json",
             }),
-            RssPlugin(RSS),
-            RssAssetPlugin({ baseUrl, filename: "feed.rss" }),
         ],
     },
 });
