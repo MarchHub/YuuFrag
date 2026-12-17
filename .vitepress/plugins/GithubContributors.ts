@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -29,24 +30,45 @@ interface AvatarCacheEntry {
 }
 
 interface ContributorCache {
-    version: 1 | 2;
+    version: 1 | 2 | 3;
+    revision?: string;
     repository: string;
     generatedAt: string;
     pages: ContributorIndex;
     avatars: Record<string, AvatarCacheEntry>;
 }
 
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
+const DEFAULT_CACHE = ".vitepress/cache/github-contributors.json";
+
+export async function loadGithubContributors(config: GitHubContribConfig): Promise<ContributorIndex> {
+    const cache = await readCache(config.cacheFile ?? DEFAULT_CACHE, `${config.owner}/${config.repo}`);
+    return cache.pages;
+}
+
+// A tree diff would miss edits followed by reverts, which still add authors.
+export function changedPages(previous?: string, revision?: string): Set<string> | undefined {
+    if (!previous || !revision || ![previous, revision].every(sha => /^[a-f0-9]{40}$/.test(sha))) return;
+    try {
+        execFileSync("git", ["merge-base", "--is-ancestor", previous, revision]);
+        const log = execFileSync("git", [
+            "log", "-m", "--no-renames", "--format=", "--name-only", "-z",
+            `${previous}..${revision}`, "--", "*.md",
+        ], { encoding: "utf8" });
+        return new Set(log.split("\0").filter(Boolean));
+    } catch {
+        // Missing history or force push: a full refresh is safer.
+        return undefined;
+    }
+}
 
 export async function prepareGithubContributors(
     config: GitHubContribConfig,
+    revision?: string,
 ): Promise<ContributorIndex> {
     const root = process.cwd();
     const repository = `${config.owner}/${config.repo}`;
-    const cacheFile = path.resolve(
-        root,
-        config.cacheFile ?? ".vitepress/cache/github-contributors.json",
-    );
+    const cacheFile = path.resolve(root, config.cacheFile ?? DEFAULT_CACHE);
     const publicDirectory = path.resolve(root, "public");
     const avatarDirectory = path.resolve(
         root,
@@ -105,10 +127,18 @@ export async function prepareGithubContributors(
     const pages: ContributorIndex = {};
     const concurrency = Math.max(1, config.concurrency ?? 6);
 
+    const changed = changedPages(previous.revision, revision);
+    let failed = false;
     await runWithConcurrency(files, concurrency, async (file) => {
+        const cached = previous.pages[file];
+        if (changed && !changed.has(file) && cached?.every(c => previous.avatars[c.login]?.source)) {
+            pages[file] = cached;
+            return;
+        }
         try {
-            rawPages[file] = await fetchPageContributors(octokit, config, file);
+            rawPages[file] = await fetchPageContributors(octokit, config, file, revision);
         } catch (error) {
+            failed = true;
             pages[file] = previous.pages[file] ?? [];
             console.warn(
                 `[github-contributors] Failed to refresh ${file}; using cached data. ${formatError(error)}`,
@@ -121,10 +151,19 @@ export async function prepareGithubContributors(
     const avatars = { ...previous.avatars };
     const contributorSources = new Map<string, string>();
 
-    for (const contributors of Object.values(rawPages)) {
-        for (const contributor of contributors) {
-            contributorSources.set(contributor.login, contributor.avatarSource);
+    // Refresh each active login once, independently of the page history cache.
+    // This also retries failed downloads even when no Markdown changed.
+    for (const contributors of Object.values(pages)) {
+        for (const { login } of contributors) {
+            const source = previous.avatars[login]?.source;
+            if (source) contributorSources.set(login, source);
         }
+    }
+    for (const [file, contributors] of Object.entries(rawPages)) {
+        pages[file] = contributors.map(({ login, name, url, avatarSource }) => {
+            contributorSources.set(login, avatarSource);
+            return { login, name, url, avatar: "" };
+        });
     }
 
     await runWithConcurrency(
@@ -141,16 +180,16 @@ export async function prepareGithubContributors(
         },
     );
 
-    for (const [file, contributors] of Object.entries(rawPages)) {
-        pages[file] = contributors.map(({ avatarSource, ...contributor }) => ({
-            ...contributor,
-            avatar: avatars[contributor.login].path,
-        }));
+    for (const contributors of Object.values(pages)) {
+        for (const contributor of contributors) {
+            contributor.avatar = avatars[contributor.login]?.path ?? contributor.avatar;
+        }
     }
 
     const cache: ContributorCache = {
         version: CACHE_VERSION,
         repository,
+        revision: failed ? undefined : revision || undefined,
         generatedAt: new Date().toISOString(),
         pages,
         avatars,
@@ -170,10 +209,12 @@ async function fetchPageContributors(
     octokit: Octokit,
     config: GitHubContribConfig,
     file: string,
+    revision?: string,
 ): Promise<GitHubContributor[]> {
     const commits = await octokit.paginate(octokit.rest.repos.listCommits, {
         owner: config.owner,
         repo: config.repo,
+        sha: revision || undefined,
         path: file,
         per_page: 100,
     });

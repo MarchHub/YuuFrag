@@ -1,40 +1,30 @@
-import { spawnSync } from "node:child_process";
-import path from "node:path";
+import { execFileSync } from "node:child_process";
 
-export function getGitTimestamp(
-    file: string,
-    type: "created" | "updated" = "updated",
-): number {
-    try {
-        const gitFilePath = file.replace(/\\/g, "/").replace(/^\//, "");
-
-        const args =
-            type === "created"
-                ? [
-                      "log",
-                      "--diff-filter=A",
-                      "--format=%at",
-                      "-1",
-                      "--",
-                      gitFilePath,
-                  ]
-                : ["log", "-1", "--format=%at", "--", gitFilePath];
-
-        const { stdout, stderr, status } = spawnSync("git", args, {
-            encoding: "utf-8",
-            cwd: process.cwd(),
-        });
-
-        if (status !== 0) {
-            console.warn(`⚠️ Git: ${file} - ${stderr?.trim()}`);
-            return Date.now();
+// NUL separators keep Unicode and spaces intact. Git puts a newline before
+// the first path in each commit. The first occurrence is the latest edit.
+export function parsePageHistory(log: string): Map<string, number> {
+    const dates = new Map<string, number>();
+    let timestamp = 0;
+    for (const field of log.split("\0")) {
+        if (/^:\d+$/.test(field)) {
+            timestamp = Number(field.slice(1)) * 1000;
+            continue;
         }
+        const file = field.replace(/^\n/, "");
+        if (timestamp && file && !dates.has(file)) dates.set(file, timestamp);
+    }
+    return dates;
+}
 
-        const timestamp = parseInt(stdout.trim(), 10);
-        return !isNaN(timestamp) && timestamp > 0
-            ? timestamp * 1000
-            : Date.now();
-    } catch (error) {
-        return Date.now();
+export function getPageDates(): Map<string, number> {
+    try {
+        // Combined diffs include merge resolutions, not unchanged files from either parent.
+        const log = execFileSync("git", [
+            "log", "-c", "--no-renames", "--format=:%at", "--name-only", "-z", "--", "*.md",
+        ], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+        return parsePageHistory(log);
+    } catch {
+        console.warn("[page-dates] Cannot batch Git history; using VitePress dates.");
+        return new Map();
     }
 }

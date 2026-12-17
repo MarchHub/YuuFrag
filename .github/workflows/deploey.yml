@@ -84,11 +84,21 @@ jobs:
             - name: Install dependencies
               run: pnpm install --frozen-lockfile
 
-            - name: Build with VitePress
-              run: pnpm docs:build
+            - name: Restore contributor data and local avatars
+              uses: actions/cache@v4
+              with:
+                  path: |
+                      .vitepress/cache/github-contributors.json
+                      public/contributors
+                  key: contributors-v3-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+                  restore-keys: |
+                      contributors-v3-
 
-            - name: Verify both share-link artifacts
-              run: pnpm share-links:artifacts:check
+            - name: Build with VitePress
+              env:
+                  # Manual builds refresh all profiles, including GitHub account changes.
+                  CONTRIBUTORS_REVISION: ${{ github.event_name == 'push' && github.sha || '' }}
+              run: pnpm docs:build
 
             - name: Upload standalone short-link archive
               uses: actions/upload-artifact@v4

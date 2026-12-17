@@ -23,14 +23,6 @@ interface RssAssetPluginOptions {
     filename?: string;
 }
 
-type BuildEndHook = NonNullable<SiteConfig["buildEnd"]>;
-
-interface ResolvedVitePressConfig {
-    vitepress?: {
-        buildEnd?: BuildEndHook;
-    };
-}
-
 function shouldPreserveUrl(value: string): boolean {
     const url = value.trim();
 
@@ -241,7 +233,7 @@ function resolvePageFile(
         );
 }
 
-async function rewriteRssFile(
+export async function rewriteRssFile(
     siteConfig: SiteConfig,
     options: RssAssetPluginOptions,
 ): Promise<void> {
@@ -267,27 +259,4 @@ async function rewriteRssFile(
     if (rewrittenFeed !== feedXml) {
         await fs.writeFile(feedPath, rewrittenFeed);
     }
-}
-
-export function RssAssetPlugin(options: RssAssetPluginOptions) {
-    let configured = false;
-
-    return {
-        name: "vitepress-rss-absolute-assets",
-        enforce: "post" as const,
-        configResolved(config: unknown) {
-            if (configured) return;
-
-            const vitepress = (config as ResolvedVitePressConfig).vitepress;
-            if (!vitepress) return;
-
-            configured = true;
-            const generateRss = vitepress.buildEnd;
-
-            vitepress.buildEnd = async (siteConfig) => {
-                await generateRss?.(siteConfig);
-                await rewriteRssFile(siteConfig, options);
-            };
-        },
-    };
 }

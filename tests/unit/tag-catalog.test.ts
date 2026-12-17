@@ -9,6 +9,7 @@ import {
     createTagHref,
     createTagRouteId,
     normalizeTag,
+    readTagCatalog,
     tagCatalogFilePath,
     writeTagCatalog,
 } from "../../.vitepress/utilities/tag-catalog.ts";
@@ -119,6 +120,9 @@ tags:
         await writeTagCatalog(projectRoot);
         const generated = await readFile(tagCatalogFilePath(projectRoot), "utf8");
         assert.equal(generated, `${JSON.stringify(first, null, 2)}\n`);
+        await writePost(projectRoot, "新增.md", "# 新增");
+        assert.deepEqual(await readTagCatalog(projectRoot), JSON.parse(generated));
+        assert.equal((await buildTagCatalog(projectRoot)).postCount, 4);
     });
 });
 

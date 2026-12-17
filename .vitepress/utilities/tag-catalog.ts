@@ -270,6 +270,10 @@ export function tagCatalogFilePath(projectRoot: string): string {
     return path.join(projectRoot, GENERATED_CATALOG_PATH);
 }
 
+export async function readTagCatalog(projectRoot: string): Promise<TagCatalog> {
+    return JSON.parse(await readFile(tagCatalogFilePath(projectRoot), "utf8"));
+}
+
 export async function writeTagCatalog(projectRoot: string): Promise<TagCatalog> {
     const catalog = await buildTagCatalog(projectRoot);
     const outputPath = tagCatalogFilePath(projectRoot);

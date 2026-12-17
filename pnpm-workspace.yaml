@@ -1,7 +1,5 @@
 allowBuilds:
-    reurl: false
     esbuild: true
-blockExoticSubdeps: false
 packages:
     - "packages/*"
     - "apps/*"
