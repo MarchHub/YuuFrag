@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 656" width="100%" role="img" aria-label="Rust 模块系统与可见性边界架构图">
+  <defs>
+    <marker id="rust-vis-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="656" rx="12" fill="#14171f" stroke="#283040" stroke-width="1.5" />
+  <g font-family="ui-sans-serif, system-ui, -apple-system, &#39;PingFang SC&#39;, &#39;Microsoft YaHei&#39;, sans-serif">
+    <text x="24" y="34" fill="#f1f5f9" font-size="17" font-weight="700">Rust 模块系统与可见性边界</text>
+    <text x="936" y="34" text-anchor="end" fill="#94a3b8" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">Package → Crate → Root Module → Module</text>
+    <line x1="24" y1="52" x2="936" y2="52" stroke="#262d3d" stroke-width="1" />
+    <rect x="24" y="68" width="912" height="362" rx="10" fill="#1b1f2b" stroke="#f472b6" stroke-width="1.4" stroke-dasharray="6 4" />
+    <text x="40" y="89" fill="#f9a8d4" font-size="12" font-weight="600">Package（Cargo 工程管理边界 · 不参与代码可见性控制）</text>
+    <rect x="42" y="102" width="540" height="310" rx="8" fill="#152030" stroke="#38bdf8" stroke-width="1.8" />
+    <text x="56" y="121" fill="#7dd3fc" font-size="12" font-weight="600">Library Crate（src/lib.rs · 蓝框边界，可被外部 Crate 导入）</text>
+    <rect x="58" y="132" width="508" height="264" rx="6" fill="#122426" stroke="#34d399" stroke-width="1.5" />
+    <text x="72" y="150" fill="#6ee7b7" font-size="12" font-weight="600">Root Module (crate)</text>
+    <rect x="74" y="162" width="196" height="130" rx="6" fill="#1a222d" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4 3" />
+    <text x="86" y="181" fill="#e2e8f0" font-size="12" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">mod internal</text>
+    <text x="258" y="181" text-anchor="end" fill="#94a3b8" font-size="10">私有模块</text>
+    <text x="86" y="206" fill="#34d399" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">pub fn f() {}</text>
+    <text x="86" y="228" fill="#94a3b8" font-size="11">穿透 internal 绿框，</text>
+    <text x="86" y="245" fill="#94a3b8" font-size="11">但被拦在蓝框内部</text>
+    <text x="86" y="274" fill="#f87171" font-size="11" font-weight="600">✗ 外部 Crate 不可见</text>
+    <rect x="74" y="306" width="196" height="74" rx="6" fill="#18212e" stroke="#334155" stroke-width="1.2" />
+    <text x="86" y="325" fill="#e2e8f0" font-size="11.5" font-weight="600">单向可见性原则</text>
+    <text x="86" y="346" fill="#38bdf8" font-size="11">子 → 父/祖先：天然透明 ✓</text>
+    <text x="86" y="366" fill="#f87171" font-size="11">父 → 子私有：严格禁止 ✗</text>
+    <rect x="284" y="162" width="266" height="218" rx="6" fill="#142b2a" stroke="#10b981" stroke-width="1.5" />
+    <text x="296" y="181" fill="#34d399" font-size="12" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">pub mod api</text>
+    <text x="538" y="181" text-anchor="end" fill="#6ee7b7" font-size="10.5">穿透蓝框</text>
+    <text x="296" y="203" fill="#94a3b8" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">fn priv_fn() {}</text>
+    <text x="538" y="203" text-anchor="end" fill="#64748b" font-size="10">仅 api 及后代</text>
+    <text x="296" y="223" fill="#34d399" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">pub fn run() {}</text>
+    <text x="538" y="223" text-anchor="end" fill="#34d399" font-size="10">逐级公开 ✓</text>
+    <text x="296" y="244" fill="#fbbf24" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">pub use self::sub::X;</text>
+    <text x="538" y="244" text-anchor="end" fill="#fbbf24" font-size="10">重导出</text>
+    <rect x="296" y="256" width="242" height="112" rx="5" fill="#1a222d" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3" />
+    <text x="308" y="275" fill="#e2e8f0" font-size="11.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">mod sub</text>
+    <text x="526" y="275" text-anchor="end" fill="#94a3b8" font-size="10">私有子模块</text>
+    <text x="308" y="298" fill="#fbbf24" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">pub const X: i32 = 1;</text>
+    <text x="526" y="298" text-anchor="end" fill="#fbbf24" font-size="10">→ api</text>
+    <text x="308" y="320" fill="#c084fc" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">pub(super) fn p() {}</text>
+    <text x="526" y="320" text-anchor="end" fill="#c084fc" font-size="10">仅 api 可见</text>
+    <text x="308" y="342" fill="#38bdf8" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">super::priv_fn();</text>
+    <text x="526" y="342" text-anchor="end" fill="#38bdf8" font-size="10">子看父 ↑</text>
+    <rect x="618" y="102" width="300" height="310" rx="8" fill="#152030" stroke="#38bdf8" stroke-width="1.8" />
+    <text x="632" y="121" fill="#7dd3fc" font-size="12" font-weight="600">Binary Crate（main.rs / rustlings）</text>
+    <rect x="634" y="132" width="268" height="264" rx="6" fill="#122426" stroke="#34d399" stroke-width="1.5" />
+    <text x="648" y="150" fill="#6ee7b7" font-size="12" font-weight="600">Root Module (crate)</text>
+    <rect x="648" y="162" width="240" height="86" rx="6" fill="#1a222d" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4 3" />
+    <text x="660" y="181" fill="#e2e8f0" font-size="12" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">mod a</text>
+    <text x="876" y="181" text-anchor="end" fill="#94a3b8" font-size="10">与 main 同级</text>
+    <text x="660" y="205" fill="#94a3b8" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">fn f1() {}</text>
+    <text x="876" y="205" text-anchor="end" fill="#f87171" font-size="10.5">✗ 留在 a 内</text>
+    <text x="660" y="229" fill="#34d399" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">pub fn f2() {}</text>
+    <text x="876" y="229" text-anchor="end" fill="#34d399" font-size="10.5">✓ 穿透到 root</text>
+    <rect x="648" y="262" width="240" height="118" rx="6" fill="#182230" stroke="#38bdf8" stroke-width="1.3" />
+    <text x="660" y="281" fill="#38bdf8" font-size="12" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">fn main()</text>
+    <text x="660" y="304" fill="#34d399" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">a::f2();</text>
+    <text x="876" y="304" text-anchor="end" fill="#34d399" font-size="10.5">✓ 同级 + pub</text>
+    <text x="660" y="325" fill="#34d399" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">lib::api::run();</text>
+    <text x="876" y="325" text-anchor="end" fill="#34d399" font-size="10.5">✓ 跨蓝框</text>
+    <text x="660" y="346" fill="#fbbf24" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">lib::api::X;</text>
+    <text x="876" y="346" text-anchor="end" fill="#fbbf24" font-size="10.5">✓ pub use</text>
+    <text x="660" y="367" fill="#f87171" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">lib::api::sub::X;</text>
+    <text x="876" y="367" text-anchor="end" fill="#f87171" font-size="10.5">✗ sub 私有</text>
+    <path d="M 550 232 L 600 232 L 600 332 L 645 332" fill="none" stroke="#34d399" stroke-width="1.8" marker-end="url(#rust-vis-arrow-green)" />
+    <rect x="572" y="271" width="56" height="22" rx="11" fill="#14171f" stroke="#34d399" stroke-width="1.2" />
+    <text x="600" y="286" text-anchor="middle" fill="#34d399" font-size="10" font-weight="600">pub 穿透</text>
+    <rect x="24" y="446" width="478" height="192" rx="8" fill="#1b1f2b" stroke="#2d3548" stroke-width="1.2" />
+    <text x="40" y="471" fill="#f1f5f9" font-size="13" font-weight="700">可见性修饰符穿透范围</text>
+    <line x1="40" y1="481" x2="486" y2="481" stroke="#262d3d" stroke-width="1" />
+    <rect x="40" y="490" width="88" height="22" rx="4" fill="#27303f" />
+    <text x="84" y="505" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="600">默认私有</text>
+    <text x="140" y="505" fill="#cbd5e1" font-size="11.5">0 层：仅当前绿框及内部所有子绿框可见</text>
+    <rect x="40" y="520" width="88" height="22" rx="4" fill="#2e1f3d" />
+    <text x="84" y="535" text-anchor="middle" fill="#c084fc" font-size="11" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">pub(super)</text>
+    <text x="140" y="535" fill="#cbd5e1" font-size="11.5">1 层：穿透当前绿框，仅对直接父模块可见</text>
+    <rect x="40" y="550" width="88" height="22" rx="4" fill="#162d42" />
+    <text x="84" y="565" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">pub(crate)</text>
+    <text x="140" y="565" fill="#cbd5e1" font-size="11.5">蓝框内：穿透至整个当前 Crate，不对外暴露</text>
+    <rect x="40" y="580" width="88" height="22" rx="4" fill="#133329" />
+    <text x="84" y="595" text-anchor="middle" fill="#34d399" font-size="11" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">pub</text>
+    <text x="140" y="595" fill="#cbd5e1" font-size="11.5">无上限：路径逐级公开时可穿透蓝框对外可见</text>
+    <text x="40" y="624" fill="#94a3b8" font-size="10.5">* Binary Crate 根模块的 pub mod 与 mod 无权限差异（无外部导入方）</text>
+    <rect x="518" y="446" width="418" height="192" rx="8" fill="#1b1f2b" stroke="#2d3548" stroke-width="1.2" />
+    <text x="534" y="471" fill="#f1f5f9" font-size="13" font-weight="700">特例与路径绑定速查</text>
+    <line x1="534" y1="481" x2="920" y2="481" stroke="#262d3d" stroke-width="1" />
+    <rect x="534" y="490" width="84" height="22" rx="4" fill="#162d42" />
+    <text x="576" y="505" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">pub struct</text>
+    <text x="628" y="505" fill="#cbd5e1" font-size="11.5">仅公开类型名，字段默认私有需逐个加 pub</text>
+    <rect x="534" y="520" width="84" height="22" rx="4" fill="#133329" />
+    <text x="576" y="535" text-anchor="middle" fill="#34d399" font-size="11" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">pub enum</text>
+    <text x="628" y="535" fill="#cbd5e1" font-size="11.5">类型公开后，内部所有变体自动全部公开</text>
+    <rect x="534" y="550" width="84" height="22" rx="4" fill="#27303f" />
+    <text x="576" y="565" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">use</text>
+    <text x="628" y="565" fill="#cbd5e1" font-size="11.5">在当前绿框建立私有绑定，不提升权限</text>
+    <rect x="534" y="580" width="84" height="22" rx="4" fill="#3b2f13" />
+    <text x="576" y="595" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">pub use</text>
+    <text x="628" y="595" fill="#cbd5e1" font-size="11.5">建立公开绑定（重导出），可隐藏私有子模块</text>
+    <text x="534" y="624" fill="#94a3b8" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">路径起点：crate::(根) | self::(当前) | super::(父)</text>
+  </g>
+</svg>
